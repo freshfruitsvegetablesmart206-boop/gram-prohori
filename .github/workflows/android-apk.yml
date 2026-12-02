@@ -22,6 +22,7 @@ jobs:
 
       - name: Extract Android project from exported ZIP
         run: |
+          set -euo pipefail
           test -f "gram-prohori-export (1).zip"
           unzip -o "gram-prohori-export (1).zip" -d .
           test -f android/app/build.gradle.kts
