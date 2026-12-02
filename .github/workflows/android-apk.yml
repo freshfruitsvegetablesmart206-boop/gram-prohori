@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - 'gram-prohori-export (1).zip'
+      - 'gram-prohori-export (2).zip'
       - 'google-services.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
@@ -25,8 +26,16 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           set -euo pipefail
-          test -f "gram-prohori-export (1).zip"
-          unzip -o "gram-prohori-export (1).zip" -d .
+          if [ -f "gram-prohori-export (2).zip" ]; then
+            SOURCE_ZIP="gram-prohori-export (2).zip"
+          elif [ -f "gram-prohori-export (1).zip" ]; then
+            SOURCE_ZIP="gram-prohori-export (1).zip"
+          else
+            echo "::error::No Gram Prohori source export ZIP found in repository."
+            exit 1
+          fi
+          echo "Building from $SOURCE_ZIP"
+          unzip -o "$SOURCE_ZIP" -d .
           test -f android/app/build.gradle.kts
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
