@@ -96,3 +96,4 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+# Trigger a fresh Android APK build after workflow verification.
