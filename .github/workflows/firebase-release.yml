@@ -100,3 +100,4 @@ jobs:
           firebase functions:secrets:set GEMINI_API_KEY --data-file "$RUNNER_TEMP/gemini_api_key.txt" --project gen-lang-client-0432524673
           firebase deploy --only functions --project gen-lang-client-0432524673 --non-interactive
           rm -f "$RUNNER_TEMP/gemini_api_key.txt"
+# Trigger verification run: print release certificate fingerprints and check Firebase deploy prerequisites.
