@@ -90,8 +90,8 @@ jobs:
           gradle_file = Path("android/app/build.gradle.kts")
           gradle_text = gradle_file.read_text()
           gradle_text, signing_patch_count = re.subn(
-              r'(signingConfig\\s*=\\s*if\\s*\\(!keystorePath\\.isNullOrBlank\\(\\)\\)\\s*\\{\\s*signingConfigs\\.getByName\\("release"\\)\\s*\\}\\s*else\\s*\\{\\s*)signingConfigs\\.getByName\\("debug"\\)(\\s*\\})',
-              r'\\1null\\2',
+              r'(signingConfig\s*=\s*if\s*\(!keystorePath\.isNullOrBlank\(\)\)\s*\{\s*signingConfigs\.getByName\("release"\)\s*\}\s*else\s*\{\s*)signingConfigs\.getByName\("debug"\)(\s*\})',
+              r'\1null\2',
               gradle_text,
               count=1,
           )
