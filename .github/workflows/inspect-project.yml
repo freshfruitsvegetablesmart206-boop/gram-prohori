@@ -1,0 +1,31 @@
+name: Inspect Gram Prohori source package
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-project.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect source ZIP without exposing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP=""
+          if [ -f "gram-prohori-export (2).zip" ]; then ZIP="gram-prohori-export (2).zip"; fi
+          if [ -z "$ZIP" ] && [ -f "gram-prohori-export (1).zip" ]; then ZIP="gram-prohori-export (1).zip"; fi
+          test -n "$ZIP"
+          echo "SOURCE_ZIP=$ZIP"
+          echo "ZIP_SIZE=$(stat -c%s "$ZIP")"
+          unzip -Z1 "$ZIP" | sed -n '1,250p'
+          echo "--- Required files ---"
+          unzip -Z1 "$ZIP" | grep -E '(^|/)(firebase\.json|\.firebaserc|firestore\.rules|firebase/functions/(package\.json|index\.ts)|firebase-applet-config\.json|google-services\.json|build\.gradle\.kts)$' || true
+          echo "--- Functions source signatures ---"
+          unzip -p "$ZIP" 2>/dev/null | strings | grep -E 'broadcastEmergencyAlert|syncSuperAdminClaim|gramProhoriAiAssistant|onAlertCreatedSendPush|ai-studio-f94c887e-3d83-4cd3-ab0b-bd17f25e7e50|asia-south1' | sort -u | head -80 || true
+          echo "--- Root files ---"
+          ls -la
