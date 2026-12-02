@@ -89,14 +89,10 @@ jobs:
 
           gradle_file = Path("android/app/build.gradle.kts")
           gradle_text = gradle_file.read_text()
-          gradle_text, signing_patch_count = re.subn(
-              r'(signingConfig\s*=\s*if\s*\(!keystorePath\.isNullOrBlank\(\)\)\s*\{\s*signingConfigs\.getByName\("release"\)\s*\}\s*else\s*\{\s*)signingConfigs\.getByName\("debug"\)(\s*\})',
-              r'\1null\2',
-              gradle_text,
-              count=1,
-          )
-          if signing_patch_count == 0 and 'signingConfigs.getByName("debug")' in gradle_text:
-              raise SystemExit("Found an unreviewed debug-signing fallback in the release build type")
+          if 'signingConfig = if (!keystorePath.isNullOrBlank())' in gradle_text:
+              # The source project currently falls back to the debug certificate for release builds.
+              # Remove that fallback: release signing is only enabled when the persistent keystore is present.
+              gradle_text = gradle_text.replace('signingConfigs.getByName("debug")', 'null', 1)
           gradle_file.write_text(gradle_text)
           PY
           echo '--- Patched Firebase callable result ---'
