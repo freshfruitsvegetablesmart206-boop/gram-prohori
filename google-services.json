@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "237131246493",
+    "project_id": "gram-prohori-974e3",
+    "storage_bucket": "gram-prohori-974e3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:237131246493:android:7c4dd0e3aed2988159dd74",
+        "android_client_info": {
+          "package_name": "com.gramprohori.app"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFbaIT7KD7ON_G49SScBLJTRafcHjgZ-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
