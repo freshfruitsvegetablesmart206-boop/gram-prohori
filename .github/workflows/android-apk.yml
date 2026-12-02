@@ -89,16 +89,14 @@ jobs:
 
           gradle_file = Path("android/app/build.gradle.kts")
           gradle_text = gradle_file.read_text()
-          unsafe_fallback = '''            } else {
-                          signingConfigs.getByName("debug")
-                      }'''
-          safe_no_fallback = '''            } else {
-                          null
-                      }'''
-          if unsafe_fallback in gradle_text:
-              gradle_text = gradle_text.replace(unsafe_fallback, safe_no_fallback, 1)
-          elif 'signingConfig = if (!keystorePath.isNullOrBlank())' in gradle_text and 'signingConfigs.getByName("debug")' in gradle_text:
-              raise SystemExit("Release signing fallback formatting changed; refusing to continue without reviewing it")
+          gradle_text, signing_patch_count = re.subn(
+              r'(signingConfig\\s*=\\s*if\\s*\\(!keystorePath\\.isNullOrBlank\\(\\)\\)\\s*\\{\\s*signingConfigs\\.getByName\\("release"\\)\\s*\\}\\s*else\\s*\\{\\s*)signingConfigs\\.getByName\\("debug"\\)(\\s*\\})',
+              r'\\1null\\2',
+              gradle_text,
+              count=1,
+          )
+          if signing_patch_count == 0 and 'signingConfigs.getByName("debug")' in gradle_text:
+              raise SystemExit("Found an unreviewed debug-signing fallback in the release build type")
           gradle_file.write_text(gradle_text)
           PY
           echo '--- Patched Firebase callable result ---'
