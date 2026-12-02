@@ -103,13 +103,40 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Configure temporary release signing key
+      - name: Configure persistent release signing key from GitHub Secrets
+        id: release-signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/gram-prohori-release.keystore" -storepass temp123456 -keypass temp123456 -alias gramprohori -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Gram Prohori, OU=Community, O=Bangladesh, L=Dhaka, C=BD"
-          echo "SIGN_KEYSTORE_PATH=$RUNNER_TEMP/gram-prohori-release.keystore" >> "$GITHUB_ENV"
-          echo "SIGN_KEYSTORE_PASSWORD=temp123456" >> "$GITHUB_ENV"
-          echo "SIGN_KEY_ALIAS=gramprohori" >> "$GITHUB_ENV"
-          echo "SIGN_KEY_PASSWORD=temp123456" >> "$GITHUB_ENV"
+          set -euo pipefail
+          values=( "$ANDROID_KEYSTORE_BASE64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" )
+          configured=0
+          for value in "${values[@]}"; do
+            if [ -n "$value" ]; then configured=$((configured + 1)); fi
+          done
+          if [ "$configured" -eq 0 ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Persistent release signing secrets are not configured. Only a debug APK will be built; no debug-signed release APK will be published."
+            exit 0
+          fi
+          if [ "$configured" -ne 4 ]; then
+            echo "::error::Incomplete Android signing secrets. Configure all four ANDROID_KEYSTORE_* secrets together."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/gram-prohori-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - name: Inspect Kotlin compile error context
         run: |
@@ -118,15 +145,26 @@ jobs:
           echo '--- MainActivity.kt ---'
           nl -ba android/app/src/main/java/com/gramprohori/app/ui/MainActivity.kt | sed -n '112,150p'
 
-      - name: Build Android Debug and Release APKs
-        run: gradle -p android assembleDebug assembleRelease --no-daemon --stacktrace
+      - name: Build Android Debug APK
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
+
+      - name: Build signed Android Release APK
+        if: steps.release-signing.outputs.configured == 'true'
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
 
       - name: Verify APK outputs
+        env:
+          RELEASE_SIGNING_CONFIGURED: ${{ steps.release-signing.outputs.configured }}
         run: |
+          set -euo pipefail
           test -n "$(find android/app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-          test -n "$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)"
           ls -lh android/app/build/outputs/apk/debug/
-          ls -lh android/app/build/outputs/apk/release/
+          if [ "$RELEASE_SIGNING_CONFIGURED" = "true" ]; then
+            test -n "$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)"
+            ls -lh android/app/build/outputs/apk/release/
+          else
+            echo "Release APK skipped: persistent signing secrets are not configured."
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -137,6 +175,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Release APK
+        if: steps.release-signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: gram-prohori-release-apk
